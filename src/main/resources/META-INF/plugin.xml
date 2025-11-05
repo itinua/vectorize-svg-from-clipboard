@@ -1,7 +1,7 @@
 <!-- Plugin Configuration File. Read more: https://plugins.jetbrains.com/docs/intellij/plugin-configuration-file.html -->
 <idea-plugin>
     <id>com.github.heftekharm.vectorizesvgfromclipboard</id>
-    <name>Import Svg From Clipboard123123</name>
+    <name>SVG to Drawable</name>
     <vendor>Hosein Eftekhari Manesh</vendor>
 
     <depends>com.intellij.modules.platform</depends>
@@ -16,20 +16,6 @@
                            key="notification_group"/>
     </extensions>
     <actions>
-        <action id="com.hfm.importfromclipboard.drawable"
-                class="com.github.heftekharm.vectorizesvgfromclipboard.ImportFromClipboardAsVectorDrawableAction"
-                text="Clipboard As VectorDrawable"
-                description="Clipboard to VectorDrawable">
-            <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
-        </action>
-
-        <action id="com.hfm.importfromclipboard.imagevector"
-                class="com.github.heftekharm.vectorizesvgfromclipboard.ImportSvgFromClipboardAsImageVectorAction"
-                text="Clipboard As ImageVector"
-                description="Clipboard to ImageVector">
-            <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
-        </action>
-
         <action id="com.hfm.importfromclipboard.MyAction"
                 class="com.github.heftekharm.vectorizesvgfromclipboard.MyAction"
                 text="Convert SVG to Drawable"
