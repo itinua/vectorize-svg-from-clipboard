@@ -100,7 +100,9 @@ class MyAction : AnAction() {
 
         svgFiles.forEach { svgFile ->
             try {
-                val outName = svgFile.name.replace("-", "_").replace(".svg", ".xml")
+                val outName = svgFile.name.replace("-", "_")
+                    .replace(".svg", ".xml")
+                    .lowercase()
                 val outputFile = File(drawableDir, outName)
                 
                 FileOutputStream(outputFile).use { out ->
