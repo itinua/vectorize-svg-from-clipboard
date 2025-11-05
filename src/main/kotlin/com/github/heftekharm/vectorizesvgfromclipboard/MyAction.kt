@@ -29,18 +29,31 @@ class MyAction : AnAction() {
     override fun actionPerformed(e: AnActionEvent) {
         println("actionPerformed")
         val project: Project? = e.project
-        val psiFile: PsiFile? = e.getData(CommonDataKeys.PSI_FILE)
+        val virtualFiles: Array<VirtualFile>? = e.getData(CommonDataKeys.VIRTUAL_FILE_ARRAY)
 
-        println("actionPerformed  PsiFile ${psiFile?.virtualFile?.path}")
+        println("actionPerformed Virtual Files: ${virtualFiles?.size}")
         println("actionPerformed Project ${project?.name}")
         println("actionPerformed Project ${project?.basePath}")
 
 
-        if (project == null || psiFile == null) {
+        if (project == null || virtualFiles == null || virtualFiles.isEmpty()) {
             return
         }
 
-        var modules = ModuleManager.getInstance(project).modules.toList()
+        val svgFiles = virtualFiles.filter { file ->
+            file.extension.equals("svg", ignoreCase = true)
+        }
+
+        if (svgFiles.isEmpty()) {
+            com.intellij.openapi.ui.Messages.showWarningDialog(
+                project,
+                "No SVG files selected",
+                "Warning"
+            )
+            return
+        }
+
+        val modules = ModuleManager.getInstance(project).modules.toList()
             .filter { module ->
                 AndroidFacet.getInstance(module) != null
             }
@@ -56,9 +69,6 @@ class MyAction : AnAction() {
 
         val selectedModule = ModuleSelectionDialog(project, modules).showAndGetSelected() ?: return
 
-
-        val input = psiFile.virtualFile
-        println("$selectedModule")
         
         val androidFacet = AndroidFacet.getInstance(selectedModule)
         if (androidFacet == null) {
@@ -85,24 +95,49 @@ class MyAction : AnAction() {
             drawableDir.mkdirs()
         }
 
-        val outName = input.name.replace("-", "_").replace(".svg", ".xml")
-        val outputFile = File(drawableDir, outName)
-        
-        val out = FileOutputStream(outputFile)
+        val convertedFiles = mutableListOf<String>()
+        val failedFiles = mutableListOf<String>()
 
+        svgFiles.forEach { svgFile ->
+            try {
+                val outName = svgFile.name.replace("-", "_").replace(".svg", ".xml")
+                val outputFile = File(drawableDir, outName)
+                
+                FileOutputStream(outputFile).use { out ->
+                    Svg2Vector.parseSvgToXml(
+                        java.nio.file.Path.of(svgFile.path),
+                        out
+                    )
+                }
+                
+                convertedFiles.add(svgFile.name)
+                println("Converted ${svgFile.name} to ${outputFile.path}")
+            } catch (e: Exception) {
+                failedFiles.add("${svgFile.name}: ${e.message}")
+                println("Failed to convert ${svgFile.name}: ${e.message}")
+            }
+        }
 
-
-        Svg2Vector.parseSvgToXml(
-            java.nio.file.Path.of(input.path),
-            out
-        )
-
+        val message = buildString {
+            if (convertedFiles.isNotEmpty()) {
+                append("Successfully converted ${convertedFiles.size} file(s):\n")
+                convertedFiles.forEach { append("  • $it\n") }
+            }
+            if (failedFiles.isNotEmpty()) {
+                if (convertedFiles.isNotEmpty()) append("\n")
+                append("Failed to convert ${failedFiles.size} file(s):\n")
+                failedFiles.forEach { append("  • $it\n") }
+            }
+        }
 
         com.intellij.openapi.ui.Messages.showMessageDialog(
             project,
-            "Success",
-            "Result",
-            com.intellij.openapi.ui.Messages.getInformationIcon()
+            message,
+            if (failedFiles.isEmpty()) "Success" else "Result",
+            if (failedFiles.isEmpty())
+                com.intellij.openapi.ui.Messages.getInformationIcon()
+            else
+                com.intellij.openapi.ui.Messages.getWarningIcon()
         )
     }
 
@@ -111,30 +146,35 @@ class MyAction : AnAction() {
     override fun update(e: AnActionEvent) {
 
         val project: Project? = e.project
-        val psiFile: PsiFile? = e.getData(CommonDataKeys.PSI_FILE)
+        val virtualFiles: Array<VirtualFile>? = e.getData(CommonDataKeys.VIRTUAL_FILE_ARRAY)
 
-
-        println("update  PsiFile ${psiFile?.virtualFile?.path}")
+        println("update Virtual Files: ${virtualFiles?.size}")
         println("update Project ${project?.name}")
         println("update Project ${project?.basePath}")
 
         // The action is hidden by default
         e.presentation.isEnabledAndVisible = false
 
-        // Check 1: Must be a file in a project
-        if (project == null || psiFile == null) {
+        // Check 1: Must be files in a project
+        if (project == null || virtualFiles == null || virtualFiles.isEmpty()) {
             return
         }
 
-        // Check 2: Check the file extension
-        val virtualFile: VirtualFile? = psiFile.virtualFile
-        if (virtualFile != null && virtualFile.extension.equals("svg", ignoreCase = true)) {
-            // The file is a .svg, so enable and make the action visible
-            e.presentation.isEnabledAndVisible = true
+        // Check 2: Check if at least one SVG file is selected
+        val hasSvgFile = virtualFiles.any { file ->
+            file.extension.equals("svg", ignoreCase = true)
         }
 
-        // You can also change the name dynamically if needed
-        // e.presentation.text = "My SVG Tool for ${virtualFile?.name}"
+        if (hasSvgFile) {
+            // At least one SVG file is selected, enable the action
+            e.presentation.isEnabledAndVisible = true
+            
+            val svgCount = virtualFiles.count { it.extension.equals("svg", ignoreCase = true) }
+            e.presentation.text = when (svgCount) {
+                1 -> "Convert SVG to Vector Drawable"
+                else -> "Convert $svgCount SVGs to Vector Drawables"
+            }
+        }
     }
 
 
