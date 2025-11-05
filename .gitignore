@@ -3,3 +3,7 @@
 .intellijPlatform
 .qodana
 build
+.DS_Store
+.kotlin/
+*.hprof
+*.zip
